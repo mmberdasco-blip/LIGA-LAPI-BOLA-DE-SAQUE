@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LIGA LAPI BOLA DE SAQUE</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gradient-to-br from-purple-200 via-pink-100 to-fuchsia-200 min-h-screen p-4">
+
+<div class="max-w-7xl mx-auto bg-white rounded-3xl shadow-2xl p-6">
+
+<h1 class="text-4xl font-extrabold text-center text-purple-800 mb-6">
+🎾 LIGA LAPI BOLA DE SAQUE
+</h1>
+
+<!-- BACKUP -->
+<div class="flex flex-wrap gap-2 mb-6">
+<button onclick="exportarBackup()" class="bg-gray-800 text-white px-4 py-2 rounded">Exportar Liga</button>
+
+<label class="bg-blue-600 text-white px-4 py-2 rounded cursor-pointer">
+Importar Liga
+<input type="file" hidden onchange="importarBackup(event)">
+</label>
+
+<button onclick="resetTodo()" class="bg-red-600 text-white px-4 py-2 rounded">Reset Total</button>
+</div>
+
+<!-- REGISTRO -->
+<div class="mb-8">
+<h2 class="text-xl font-semibold mb-2">Registrar Jugadoras (máx 15)</h2>
+<input id="nombre" type="text" placeholder="Nombre" class="border p-2 rounded">
+<select id="posicion" class="border p-2 rounded">
+<option value="Derecha">Derecha</option>
+<option value="Revés">Revés</option>
+</select>
+<button onclick="agregarJugadora()" class="bg-purple-700 text-white px-4 py-2 rounded">Agregar</button>
+<div id="listaJugadoras" class="grid md:grid-cols-3 gap-3 mt-4"></div>
+</div>
+
+<!-- JORNADA -->
+<div class="mb-8">
+<h2 class="text-xl font-semibold mb-2">Nueva Jornada</h2>
+<select id="tipoPartido" class="border p-2 rounded">
+<option value="Casa">Casa</option>
+<option value="Fuera">Fuera</option>
+</select>
+<input id="equipoRival" type="text" placeholder="Equipo contrario" class="border p-2 rounded ml-2">
+<button onclick="crearJornada()" class="bg-blue-700 text-white px-4 py-2 rounded">Crear Jornada</button>
+</div>
+
+<!-- ALINEACION -->
+<div class="mb-8">
+<button onclick="generarAlineacion()" class="bg-green-700 text-white px-6 py-3 rounded w-full">
+Generar 3 Parejas
+</button>
+<div id="alineacion" class="grid md:grid-cols-3 gap-4 mt-4"></div>
+</div>
+
+<!-- RESULTADOS -->
+<div class="mb-8">
+<h2 class="text-xl font-semibold mb-2">Rivales y Resultados</h2>
+<div id="partidosRival" class="space-y-4"></div>
+<button onclick="guardarResultados()" class="bg-orange-600 text-white px-4 py-2 rounded mt-3">
+Guardar Resultados
+</button>
+</div>
+
+<!-- HISTORIAL -->
+<div class="mb-8">
+<h2 class="text-xl font-semibold mb-2">Historial Jornadas</h2>
+<div id="historial" class="space-y-3"></div>
+</div>
+
+</div>
+
+<script>
+
+let jugadoras = JSON.parse(localStorage.getItem("jugadoras")) || [];
+let calendario = JSON.parse(localStorage.getItem("calendario")) || [];
+let jornadaActual = calendario.length - 1;
+
+function guardarDatos(){
+localStorage.setItem("jugadoras", JSON.stringify(jugadoras));
+localStorage.setItem("calendario", JSON.stringify(calendario));
+}
+
+function resetTodo(){
+if(confirm("¿Reiniciar liga completa?")){
+localStorage.clear();
+location.reload();
+}
+}
+
+function agregarJugadora(){
+if(jugadoras.length>=15)return alert("Máximo 15");
+let nombre=document.getElementById("nombre").value.trim();
+let posicion=document.getElementById("posicion").value;
+if(!nombre)return;
+
+jugadoras.push({nombre,posicion,partidos:0,casa:0,fuera:0});
+guardarDatos();
+render();
+}
+
+function crearJornada(){
+let tipo=document.getElementById("tipoPartido").value;
+let rival=document.getElementById("equipoRival").value.trim();
+if(!rival)return alert("Introduce equipo contrario");
+
+calendario.push({
+tipo,
+rival,
+parejas:[],
+resultados:[],
+resultadoGlobal:null
+});
+jornadaActual=calendario.length-1;
+guardarDatos();
+render();
+}
+
+function generarAlineacion(){
+
+let derechas=jugadoras.filter(j=>j.posicion==="Derecha");
+let reveses=jugadoras.filter(j=>j.posicion==="Revés");
+
+if(derechas.length<3||reveses.length<3)
+return alert("Necesitas mínimo 3 Derechas y 3 Revés");
+
+derechas.sort((a,b)=>a.partidos-b.partidos);
+reveses.sort((a,b)=>a.partidos-b.partidos);
+
+let parejas=[];
+
+for(let i=0;i<3;i++){
+parejas.push([derechas[i].nombre,reveses[i].nombre]);
+
+derechas[i].partidos++;
+reveses[i].partidos++;
+
+if(calendario[jornadaActual].tipo==="Casa"){
+derechas[i].casa++; reveses[i].casa++;
+}else{
+derechas[i].fuera++; reveses[i].fuera++;
+}
+}
+
+calendario[jornadaActual].parejas=parejas;
+guardarDatos();
+mostrarParejas();
+render();
+}
+
+function mostrarParejas(){
+let div=document.getElementById("alineacion");
+div.innerHTML="";
+let parejas=calendario[jornadaActual].parejas;
+
+parejas.forEach((p,i)=>{
+div.innerHTML+=`
+<div class="bg-green-100 p-4 rounded shadow">
+<h3 class="font-bold">Partido ${i+1}</h3>
+${p[0]}
+<button onclick="cambiarJugadora(${i},0)" class="ml-2 bg-yellow-500 text-white px-2 py-1 rounded text-sm">Cambiar</button>
+<br>
+${p[1]}
+<button onclick="cambiarJugadora(${i},1)" class="ml-2 bg-yellow-500 text-white px-2 py-1 rounded text-sm">Cambiar</button>
+</div>`;
+});
+
+mostrarFormularioRivales();
+}
+
+function cambiarJugadora(indPareja,indJug){
+
+let parejas=calendario[jornadaActual].parejas;
+let actual=parejas[indPareja][indJug];
+let jugActual=jugadoras.find(j=>j.nombre===actual);
+let posicion=jugActual.posicion;
+
+let usadas=new Set();
+parejas.forEach(p=>{usadas.add(p[0]);usadas.add(p[1]);});
+
+let opciones=jugadoras.filter(j=>j.posicion===posicion && !usadas.has(j.nombre));
+
+if(opciones.length===0)return alert("No hay sustitutas disponibles");
+
+let nueva=prompt("Sustituir por:\n"+opciones.map(o=>o.nombre).join(", "));
+if(!nueva)return;
+if(!opciones.find(o=>o.nombre===nueva))return alert("Nombre inválido");
+
+jugActual.partidos--;
+if(calendario[jornadaActual].tipo==="Casa")jugActual.casa--;
+else jugActual.fuera--;
+
+let nuevaJug=jugadoras.find(j=>j.nombre===nueva);
+nuevaJug.partidos++;
+if(calendario[jornadaActual].tipo==="Casa")nuevaJug.casa++;
+else nuevaJug.fuera++;
+
+parejas[indPareja][indJug]=nueva;
+
+guardarDatos();
+mostrarParejas();
+render();
+}
+
+function mostrarFormularioRivales(){
+let div=document.getElementById("partidosRival");
+div.innerHTML="";
+for(let i=0;i<3;i++){
+div.innerHTML+=`
+<div class="bg-purple-100 p-3 rounded shadow">
+<h3 class="font-bold">Partido ${i+1}</h3>
+<input id="rival${i}" type="text" placeholder="Jugadoras rivales" class="border p-2 rounded w-full mb-2">
+<input id="resultado${i}" type="text" placeholder="Resultado (6-4 6-3)" class="border p-2 rounded w-full">
+</div>`;
+}
+}
+
+function guardarResultados(){
+
+let jornada=calendario[jornadaActual];
+jornada.resultados=[];
+let ganados=0;
+
+for(let i=0;i<3;i++){
+let rival=document.getElementById("rival"+i).value;
+let resultado=document.getElementById("resultado"+i).value;
+
+jornada.resultados.push({rival,resultado});
+
+if(resultado){
+let sets=resultado.split(" ");
+let sg=0, sp=0;
+sets.forEach(s=>{
+let p=s.split("-");
+if(parseInt(p[0])>parseInt(p[1])) sg++;
+else sp++;
+});
+if(sg>sp) ganados++;
+}
+}
+
+jornada.resultadoGlobal=ganados+"-"+(3-ganados);
+guardarDatos();
+render();
+}
+
+function render(){
+
+let lista=document.getElementById("listaJugadoras");
+lista.innerHTML="";
+jugadoras.forEach(j=>{
+lista.innerHTML+=`
+<div class="bg-purple-100 p-3 rounded shadow">
+<strong>${j.nombre}</strong> (${j.posicion})<br>
+Partidos: ${j.partidos}<br>
+Casa: ${j.casa}<br>
+Fuera: ${j.fuera}
+</div>`;
+});
+
+let hist=document.getElementById("historial");
+hist.innerHTML="";
+calendario.forEach((j,i)=>{
+hist.innerHTML+=`
+<div class="bg-gray-100 p-3 rounded shadow">
+<strong>Jornada ${i+1}</strong> - ${j.tipo} vs ${j.rival}<br>
+Resultado Global: ${j.resultadoGlobal||"-"}
+</div>`;
+});
+}
+
+render();
+
+</script>
+
+</body>
+</html>
